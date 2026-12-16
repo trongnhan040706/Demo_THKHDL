@@ -13,12 +13,10 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    /* Nền tổng thể xám xanh rất nhạt, chống chói */
     .stApp {
         background-color: #F4F7FA;
         color: #1E293B;
     }
-    /* Tiêu đề các khu vực */
     .section-title {
         font-size: 1.35rem;
         font-weight: 700;
@@ -31,7 +29,6 @@ st.markdown("""
         color: #475569;
         margin-bottom: 1rem;
     }
-    /* Thẻ thông tin (Card) */
     .info-card {
         background-color: #FFFFFF;
         border: 1px solid #E2E8F0;
@@ -56,7 +53,6 @@ st.markdown("""
         color: #94A3B8;
         margin-top: 4px;
     }
-    /* Nút bấm chính */
     div.stButton > button {
         width: 100%;
         background-color: #0284C7;
@@ -76,24 +72,21 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Đảm bảo đường dẫn tương đối hoạt động chuẩn khi deploy lên cloud
+# Đọc trực tiếp file CSV nằm cùng thư mục gốc với demo.py
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
-OUTPUT_DIR = os.path.join(BASE_DIR, "outputs")
 
 @st.cache_data
-def load_csv(path):
+def load_csv(filename):
+    path = os.path.join(BASE_DIR, filename)
     if os.path.exists(path):
         return pd.read_csv(path)
     return None
 
-# Load dữ liệu
-df_raw = load_csv(os.path.join(DATA_DIR, "Dữ liệu Vu Gia theo giờ.csv"))
-df_pred = load_csv(os.path.join(OUTPUT_DIR, "Kết quả dự báo.csv"))
-df_test = load_csv(os.path.join(OUTPUT_DIR, "Dữ liệu kiểm tra.csv"))
-df_metrics = load_csv(os.path.join(OUTPUT_DIR, "So sánh mô hình.csv"))
+df_raw = load_csv("Dữ liệu Vu Gia theo giờ.csv")
+df_pred = load_csv("Kết quả dự báo.csv")
+df_test = load_csv("Dữ liệu kiểm tra.csv")
+df_metrics = load_csv("So sánh mô hình.csv")
 
-# Tự động dò tên cột thời gian, thực tế, dự báo trong file CSV
 def detect_columns(df):
     if df is None:
         return None, None, None
@@ -141,10 +134,8 @@ st.markdown('<div class="section-desc">Biểu đồ lưu lượng lịch sử t�
 if df_raw is not None:
     raw_time_col = df_raw.columns[0]
     raw_num_cols = df_raw.select_dtypes(include=[np.number]).columns.tolist()
-    
-    # Lấy tối đa 3 cột lưu lượng đầu tiên để vẽ giống thiết kế
     plot_cols = raw_num_cols[:3]
-    df_eda = df_raw.tail(500) # Hiển thị 500 giờ gần nhất cho mượt khi mở web
+    df_eda = df_raw.tail(500)
     
     fig_eda = go.Figure()
     colors_eda = ['#0284C7', '#0D9488', '#D97706']
@@ -174,14 +165,11 @@ if df_raw is not None:
 st.markdown('<div class="section-title">Khu vực 2 — Lựa chọn thời điểm dự báo</div>', unsafe_allow_html=True)
 st.markdown('<div class="section-desc">Đây là khu vực tương tác chính của người dùng trên tập Testing.</div>', unsafe_allow_html=True)
 
-# Chuẩn bị dữ liệu cho Khu vực 2, 3, 4
 source_df = df_pred if df_pred is not None else df_test
 if source_df is not None:
     time_col, actual_col, pred_col = detect_columns(source_df)
     source_df = source_df.copy()
     source_df['_dt'] = pd.to_datetime(source_df[time_col], errors='coerce')
-    
-    # Nếu cột thời gian parse được thì lọc theo Ngày & Giờ, nếu không thì dùng index
     valid_dt = source_df['_dt'].notna().sum() > 0
     
     with st.container():
@@ -221,13 +209,10 @@ if source_df is not None:
         run_btn = st.button("Xử lý và dự báo →")
         st.markdown('</div>', unsafe_allow_html=True)
 
-    # Luôn hiển thị kết quả cho lần đầu mở trang hoặc khi bấm nút
     if run_btn or True:
-        # Tính toán các giá trị tại t và t+3
         val_q_pred_t3 = float(source_df.loc[target_idx, pred_col])
         val_q_actual_t3 = float(source_df.loc[target_idx, actual_col])
         
-        # Q(t) lấy ở 3 bước trước đó (tương ứng thời điểm bắt đầu t)
         idx_t = max(0, target_idx - 3)
         val_q_t = float(source_df.loc[idx_t, actual_col])
         abs_error = abs(val_q_pred_t3 - val_q_actual_t3)
@@ -273,23 +258,20 @@ if source_df is not None:
         st.markdown('<div class="section-title">Khu vực 4 — Biểu đồ dự báo sau 3 giờ</div>', unsafe_allow_html=True)
         st.markdown('<div class="section-desc">Trực quan hóa chuỗi quan trắc quá khứ đến thời điểm t và đối chiếu điểm dự báo với thực tế tại t+3.</div>', unsafe_allow_html=True)
 
-        # Lấy 12 giờ quá khứ tính đến idx_t
         hist_start = max(0, idx_t - 11)
         hist_df = source_df.iloc[hist_start : idx_t + 1]
         
-        x_hist = list(range(-len(hist_df) + 1, 1)) # [-11, ..., -1, 0]
+        x_hist = list(range(-len(hist_df) + 1, 1))
         y_hist = hist_df[actual_col].tolist()
         
         fig_fc = go.Figure()
 
-        # Vùng nền tô nhẹ cho khoảng Tương lai 3h (từ x=0 đến x=3.5)
         fig_fc.add_vrect(
             x0=0, x1=3.5,
             fillcolor="#E0F2FE", opacity=0.45,
             layer="below", line_width=0
         )
 
-        # Đường dữ liệu quá khứ
         fig_fc.add_trace(go.Scatter(
             x=x_hist,
             y=y_hist,
@@ -299,7 +281,6 @@ if source_df is not None:
             marker=dict(size=6, color='#0284C7')
         ))
 
-        # Điểm mốc hiện tại t (x=0)
         fig_fc.add_trace(go.Scatter(
             x=[0],
             y=[y_hist[-1]],
@@ -308,7 +289,6 @@ if source_df is not None:
             marker=dict(size=11, color='#0284C7', line=dict(width=2, color='#FFFFFF'))
         ))
 
-        # Đường nối nét mờ từ t đến dự báo t+3
         fig_fc.add_trace(go.Scatter(
             x=[0, 3],
             y=[y_hist[-1], val_q_pred_t3],
@@ -317,7 +297,6 @@ if source_df is not None:
             line=dict(color='#DC2626', width=1.5, dash='dot')
         ))
 
-        # Điểm Dự báo t+3 (Màu đỏ)
         fig_fc.add_trace(go.Scatter(
             x=[3],
             y=[val_q_pred_t3],
@@ -326,7 +305,6 @@ if source_df is not None:
             marker=dict(size=14, color='#DC2626', line=dict(width=2.5, color='#FFFFFF'))
         ))
 
-        # Điểm Thực tế t+3 (Màu xanh lá)
         fig_fc.add_trace(go.Scatter(
             x=[3],
             y=[val_q_actual_t3],
@@ -335,11 +313,9 @@ if source_df is not None:
             marker=dict(size=14, color='#16A34A', line=dict(width=2.5, color='#FFFFFF'))
         ))
 
-        # Vạch đứng phân chia t và t+3
         fig_fc.add_vline(x=0, line_width=2, line_dash="dash", line_color="#0284C7")
         fig_fc.add_vline(x=3, line_width=1.5, line_dash="dash", line_color="#94A3B8")
 
-        # Chú thích vùng trên biểu đồ
         y_max = max(max(y_hist), val_q_pred_t3, val_q_actual_t3) * 1.12
         fig_fc.add_annotation(x=-5, y=y_max, text="<b>Dữ liệu quá khứ</b>", showarrow=False, font=dict(size=14, color="#334155"))
         fig_fc.add_annotation(x=1.75, y=y_max, text="<b>Tương lai 3h</b>", showarrow=False, font=dict(size=14, color="#0369A1"))
@@ -374,10 +350,8 @@ if source_df is not None:
 st.markdown('<div class="section-title">Khu vực 5 — Đánh giá chất lượng mô hình</div>', unsafe_allow_html=True)
 st.markdown('<div class="section-desc">Khu vực phục vụ thuyết trình và đánh giá học máy trên toàn bộ tập Testing.</div>', unsafe_allow_html=True)
 
-# Đọc chỉ số từ file So sánh mô hình.csv (nếu có)
 mae_val, rmse_val, r2_val = "22.813,74", "40.196,89", "-0,0224"
 if df_metrics is not None and len(df_metrics) > 0:
-    # Ưu tiên lấy dòng chứa XGBoost hoặc dòng cuối cùng
     xgb_rows = df_metrics[df_metrics.astype(str).apply(lambda r: r.str.contains('xgb', case=False).any(), axis=1)]
     row = xgb_rows.iloc[-1] if len(xgb_rows) > 0 else df_metrics.iloc[-1]
     
