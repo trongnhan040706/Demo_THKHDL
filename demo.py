@@ -320,7 +320,7 @@ if df_pred is not None:
 
         y_max = max(max(y_hist), val_q_pred_t3, val_q_actual_t3) * 1.12
         fig_fc.add_annotation(x=-5, y=y_max, text="<b>Dữ liệu quá khứ</b>", showarrow=False, font=dict(size=14, color="#334155"))
-        fig_fc.add_annotation(x=1.75, y=y_max, text="<b>Tương lai 3h</b>", showarrow=False, font=dict(size=14, color="#0369A1"))
+        fig_fc.add_annotation(x=1.75, y=y_max, text="<b>Dự Báo Sau 3 giờ</b>", showarrow=False, font=dict(size=14, color="#0369A1"))
 
         fig_fc.update_layout(
             title=dict(text="Minh họa kết quả dự báo Q(t+3)", font=dict(size=16, color="#0F172A")),
