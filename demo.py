@@ -72,7 +72,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Đọc trực tiếp file CSV nằm cùng thư mục gốc với demo.py
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 @st.cache_data
@@ -87,21 +86,10 @@ df_pred = load_csv("Kết quả dự báo.csv")
 df_test = load_csv("Dữ liệu kiểm tra.csv")
 df_metrics = load_csv("So sánh mô hình.csv")
 
-def detect_columns(df):
-    if df is None:
-        return None, None, None
-    cols = df.columns.tolist()
-    time_col = next((c for c in cols if any(k in c.lower() for k in ['time', 'date', 'thời', 'ngày', 'gio', 'giờ'])), cols[0])
-    
-    num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-    actual_col = next((c for c in num_cols if any(k in c.lower() for k in ['actual', 'true', 'thực', 'y_test', 'target'])), num_cols[0] if num_cols else None)
-    pred_col = next((c for c in num_cols if any(k in c.lower() for k in ['pred', 'xgb', 'dự', 'yhat'])), num_cols[1] if len(num_cols) > 1 else actual_col)
-    return time_col, actual_col, pred_col
-
 # ==============================================================================
-# KHU VỰC 1 — TỔNG QUAN DỮ LIỆU THỦY ĐIỆN
+# TỔNG QUAN DỮ LIỆU THỦY ĐIỆN
 # ==============================================================================
-st.markdown('<div class="section-title">Khu vực 1 — Tổng quan dữ liệu thủy điện</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-title">Tổng quan dữ liệu thủy điện</div>', unsafe_allow_html=True)
 st.markdown('<div class="section-desc">Hiển thị các thông tin cơ bản để người xem biết hệ thống đang sử dụng dữ liệu nào.</div>', unsafe_allow_html=True)
 
 c1, c2 = st.columns(2)
@@ -136,7 +124,7 @@ if df_raw is not None:
     raw_num_cols = df_raw.select_dtypes(include=[np.number]).columns.tolist()
     plot_cols = raw_num_cols[:3]
     df_eda = df_raw.tail(500)
-    
+
     fig_eda = go.Figure()
     colors_eda = ['#0284C7', '#0D9488', '#D97706']
     for idx, col in enumerate(plot_cols):
@@ -160,67 +148,81 @@ if df_raw is not None:
     st.plotly_chart(fig_eda, use_container_width=True)
 
 # ==============================================================================
-# KHU VỰC 2 — LỰA CHỌN THỜI ĐIỂM DỰ BÁO
+# LỰA CHỌN THỜI ĐIỂM DỰ BÁO
 # ==============================================================================
-st.markdown('<div class="section-title">Khu vực 2 — Lựa chọn thời điểm dự báo</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-title">Lựa chọn thời điểm dự báo</div>', unsafe_allow_html=True)
 st.markdown('<div class="section-desc">Đây là khu vực tương tác chính của người dùng trên tập Testing.</div>', unsafe_allow_html=True)
 
-source_df = df_pred if df_pred is not None else df_test
-if source_df is not None:
-    time_col, actual_col, pred_col = detect_columns(source_df)
-    source_df = source_df.copy()
-    source_df['_dt'] = pd.to_datetime(source_df[time_col], errors='coerce')
-    valid_dt = source_df['_dt'].notna().sum() > 0
-    
+if df_pred is not None:
+    df_p = df_pred.copy()
+
+    time_col = "timestamp" if "timestamp" in df_p.columns else df_p.columns[0]
+    target_time_col = "target_time" if "target_time" in df_p.columns else None
+    actual_col = "actual" if "actual" in df_p.columns else df_p.select_dtypes(include=[np.number]).columns[0]
+    pred_col = "predicted" if "predicted" in df_p.columns else df_p.select_dtypes(include=[np.number]).columns[1]
+    curr_q_col = "current_q" if "current_q" in df_p.columns else None
+    abs_err_col = "absolute_error" if "absolute_error" in df_p.columns else None
+
+    df_p['_dt'] = pd.to_datetime(df_p[time_col], errors='coerce')
+    valid_dt = df_p['_dt'].notna().sum() > 0
+
     with st.container():
         st.markdown('<div class="info-card">', unsafe_allow_html=True)
         st.markdown("**Thiết lập dự báo**")
-        
+
         col_d, col_h = st.columns(2)
         if valid_dt:
-            source_df['_date_str'] = source_df['_dt'].dt.strftime('%d/%m/%Y')
-            source_df['_hour_str'] = source_df['_dt'].dt.strftime('%H:%M')
-            
-            unique_dates = source_df['_date_str'].unique().tolist()
+            df_p['_date_str'] = df_p['_dt'].dt.strftime('%d/%m/%Y')
+            df_p['_hour_str'] = df_p['_dt'].dt.strftime('%H:%M')
+
+            unique_dates = df_p['_date_str'].unique().tolist()
             with col_d:
-                sel_date = st.selectbox("Chọn ngày trong tập Testing", unique_dates, index=min(10, len(unique_dates)-1))
-            
-            avail_hours = source_df[source_df['_date_str'] == sel_date]['_hour_str'].unique().tolist()
+                sel_date = st.selectbox("Chọn ngày trong tập Testing", unique_dates, index=min(10, len(unique_dates) - 1))
+
+            avail_hours = df_p[df_p['_date_str'] == sel_date]['_hour_str'].unique().tolist()
             with col_h:
                 sel_hour = st.selectbox("Chọn giờ bắt đầu", avail_hours, index=0)
-            
-            matched_rows = source_df[(source_df['_date_str'] == sel_date) & (source_df['_hour_str'] == sel_hour)]
+
+            matched_rows = df_p[(df_p['_date_str'] == sel_date) & (df_p['_hour_str'] == sel_hour)]
             target_idx = matched_rows.index[0]
-            
-            t_start = source_df.loc[target_idx, '_dt']
-            t_target = t_start + pd.Timedelta(hours=3)
-            t_target_str = t_target.strftime('%d/%m/%Y %H:%M')
+
+            if target_time_col and pd.notna(df_p.loc[target_idx, target_time_col]):
+                t_target_dt = pd.to_datetime(df_p.loc[target_idx, target_time_col], errors='coerce')
+                t_target_str = t_target_dt.strftime('%d/%m/%Y %H:%M') if pd.notna(t_target_dt) else str(df_p.loc[target_idx, target_time_col])
+            else:
+                t_target_str = (df_p.loc[target_idx, '_dt'] + pd.Timedelta(hours=3)).strftime('%d/%m/%Y %H:%M')
         else:
             with col_d:
-                target_idx = st.number_input("Chọn chỉ số mẫu (Index) trong tập Testing", min_value=12, max_value=len(source_df)-1, value=24)
+                target_idx = st.number_input("Chọn chỉ số mẫu (Index) trong tập Testing", min_value=1, max_value=len(df_p) - 1, value=1)
             with col_h:
-                st.text_input("Mốc thời gian bản ghi", value=str(source_df.loc[target_idx, time_col]), disabled=True)
-            t_target_str = f"Bước t + 3 (Index {target_idx})"
+                st.text_input("Mốc thời gian bắt đầu (t)", value=str(df_p.loc[target_idx, time_col]), disabled=True)
+            t_target_str = str(df_p.loc[target_idx, target_time_col]) if target_time_col else f"Bước t + 3 (Index {target_idx})"
 
         c_info1, c_info2 = st.columns(2)
         c_info1.markdown(f"**Thời điểm dự báo:** `{t_target_str}`")
         c_info2.markdown("**Khoảng dự báo:** `3 giờ`")
-        
+
         run_btn = st.button("Xử lý và dự báo →")
         st.markdown('</div>', unsafe_allow_html=True)
 
     if run_btn or True:
-        val_q_pred_t3 = float(source_df.loc[target_idx, pred_col])
-        val_q_actual_t3 = float(source_df.loc[target_idx, actual_col])
-        
-        idx_t = max(0, target_idx - 3)
-        val_q_t = float(source_df.loc[idx_t, actual_col])
-        abs_error = abs(val_q_pred_t3 - val_q_actual_t3)
+        val_q_pred_t3 = float(df_p.loc[target_idx, pred_col])
+        val_q_actual_t3 = float(df_p.loc[target_idx, actual_col])
+
+        if curr_q_col and pd.notna(df_p.loc[target_idx, curr_q_col]):
+            val_q_t = float(df_p.loc[target_idx, curr_q_col])
+        else:
+            val_q_t = float(df_p.loc[max(0, target_idx - 1), actual_col])
+
+        if abs_err_col and pd.notna(df_p.loc[target_idx, abs_err_col]):
+            abs_error = float(df_p.loc[target_idx, abs_err_col])
+        else:
+            abs_error = abs(val_q_pred_t3 - val_q_actual_t3)
 
         # ======================================================================
-        # KHU VỰC 3 — KẾT QUẢ DỰ BÁO LƯU LƯỢNG SAU 3 GIỜ
+        # KẾT QUẢ DỰ BÁO LƯU LƯỢNG SAU 3 GIỜ
         # ======================================================================
-        st.markdown('<div class="section-title">Khu vực 3 — Kết quả dự báo lưu lượng sau 3 giờ</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">Kết quả dự báo lưu lượng sau 3 giờ</div>', unsafe_allow_html=True)
         st.markdown('<div class="section-desc">Các chỉ số cập nhật theo ngày và giờ đã lựa chọn (Đơn vị: m³/s).</div>', unsafe_allow_html=True)
 
         r1, r2 = st.columns(2)
@@ -229,12 +231,12 @@ if source_df is not None:
             <div class="info-card">
                 <div class="card-label">Lưu lượng tại thời điểm bắt đầu — Q(t)</div>
                 <div class="card-value" style="color: #0284C7;">{val_q_t:,.2f} m³/s</div>
-                <div class="card-sub">Giá trị quan trắc đầu vào tại thời điểm t</div>
+                <div class="card-sub">Giá trị quan trắc đầu vào (current_q) tại thời điểm t</div>
             </div>
             <div class="info-card">
                 <div class="card-label">Lưu lượng thực tế tại t+3 — Q thực tế</div>
                 <div class="card-value" style="color: #16A34A;">{val_q_actual_t3:,.2f} m³/s</div>
-                <div class="card-sub">Lấy từ dữ liệu Testing tại {t_target_str}</div>
+                <div class="card-sub">Giá trị thực tế (actual) tại {t_target_str}</div>
             </div>
             """, unsafe_allow_html=True)
 
@@ -243,27 +245,27 @@ if source_df is not None:
             <div class="info-card">
                 <div class="card-label">Lưu lượng dự báo sau 3 giờ — Q(t+3)</div>
                 <div class="card-value" style="color: #DC2626;">{val_q_pred_t3:,.2f} m³/s</div>
-                <div class="card-sub">Kết quả dự báo từ mô hình XGBoost</div>
+                <div class="card-sub">Kết quả dự báo (predicted) từ mô hình XGBoost</div>
             </div>
             <div class="info-card">
                 <div class="card-label">Sai số dự báo — |Dự báo − Thực tế|</div>
                 <div class="card-value" style="color: #D97706;">{abs_error:,.2f} m³/s</div>
-                <div class="card-sub">Sai số tuyệt đối tại bước dự báo t+3</div>
+                <div class="card-sub">Sai số tuyệt đối (absolute_error) tại bước dự báo t+3</div>
             </div>
             """, unsafe_allow_html=True)
 
         # ======================================================================
-        # KHU VỰC 4 — BIỂU ĐỒ DỰ BÁO SAU 3 GIỜ
+        # BIỂU ĐỒ DỰ BÁO SAU 3 GIỜ
         # ======================================================================
-        st.markdown('<div class="section-title">Khu vực 4 — Biểu đồ dự báo sau 3 giờ</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">Biểu đồ dự báo sau 3 giờ</div>', unsafe_allow_html=True)
         st.markdown('<div class="section-desc">Trực quan hóa chuỗi quan trắc quá khứ đến thời điểm t và đối chiếu điểm dự báo với thực tế tại t+3.</div>', unsafe_allow_html=True)
 
-        hist_start = max(0, idx_t - 11)
-        hist_df = source_df.iloc[hist_start : idx_t + 1]
-        
-        x_hist = list(range(-len(hist_df) + 1, 1))
-        y_hist = hist_df[actual_col].tolist()
-        
+        hist_start = max(0, target_idx - 11)
+        hist_df = df_p.iloc[hist_start : target_idx + 1]
+
+        y_hist = hist_df[curr_q_col].tolist() if curr_q_col else hist_df[actual_col].tolist()
+        x_hist = list(range(-len(y_hist) + 1, 1))
+
         fig_fc = go.Figure()
 
         fig_fc.add_vrect(
@@ -345,16 +347,16 @@ if source_df is not None:
         st.plotly_chart(fig_fc, use_container_width=True)
 
 # ==============================================================================
-# KHU VỰC 5 — ĐÁNH GIÁ CHẤT LƯỢNG MÔ HÌNH
+# ĐÁNH GIÁ CHẤT LƯỢNG MÔ HÌNH
 # ==============================================================================
-st.markdown('<div class="section-title">Khu vực 5 — Đánh giá chất lượng mô hình</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-title">Đánh giá chất lượng mô hình</div>', unsafe_allow_html=True)
 st.markdown('<div class="section-desc">Khu vực phục vụ thuyết trình và đánh giá học máy trên toàn bộ tập Testing.</div>', unsafe_allow_html=True)
 
 mae_val, rmse_val, r2_val = "22.813,74", "40.196,89", "-0,0224"
 if df_metrics is not None and len(df_metrics) > 0:
     xgb_rows = df_metrics[df_metrics.astype(str).apply(lambda r: r.str.contains('xgb', case=False).any(), axis=1)]
     row = xgb_rows.iloc[-1] if len(xgb_rows) > 0 else df_metrics.iloc[-1]
-    
+
     for col in df_metrics.columns:
         cl = col.lower()
         if 'mae' in cl:
