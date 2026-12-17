@@ -4,7 +4,7 @@ import numpy as np
 import os
 import plotly.graph_objects as go
 
-# 1. CẤU HÌNH TRANG & GIAO DIỆN SÁNG DỊU MẮT (SOFT LIGHT THEME)
+# 1. CẤU HÌNH TRANG & GIAO DIỆN DỄ NHÌN TRÊN MỌI CHẾ ĐỘ
 st.set_page_config(
     page_title="Hệ thống Dự báo Lưu lượng Sông Vu Gia - XGBoost Q(t+3)",
     page_icon="🌊",
@@ -15,7 +15,7 @@ st.markdown("""
 <style>
     .stApp {
         background-color: #F4F7FA;
-        color: #1E293B;
+        color: #0F172A;
     }
     .section-title {
         font-size: 1.35rem;
@@ -26,37 +26,48 @@ st.markdown("""
     }
     .section-desc {
         font-size: 0.95rem;
-        color: #475569;
+        color: #334155;
         margin-bottom: 1rem;
     }
     .info-card {
         background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
+        border: 1px solid #CBD5E1;
         border-radius: 12px;
         padding: 18px 20px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
         margin-bottom: 12px;
     }
+    .info-card, .info-card p, .info-card span, .info-card div, .info-card strong {
+        color: #0F172A;
+    }
     .card-label {
-        font-size: 0.85rem;
-        color: #64748B;
-        font-weight: 500;
+        font-size: 0.9rem;
+        color: #334155 !important;
+        font-weight: 600;
         margin-bottom: 6px;
     }
     .card-value {
         font-size: 1.45rem;
         font-weight: 700;
-        color: #0F172A;
+        color: #0F172A !important;
     }
     .card-sub {
-        font-size: 0.8rem;
-        color: #94A3B8;
+        font-size: 0.85rem;
+        color: #475569 !important;
         margin-top: 4px;
+    }
+    /* Đảm bảo label của selectbox, number_input, text_input luôn đậm rõ */
+    label[data-testid="stWidgetLabel"],
+    label[data-testid="stWidgetLabel"] p,
+    .stMarkdown p,
+    .stCaption,
+    [data-testid="stCaptionContainer"] {
+        color: #0F172A !important;
     }
     div.stButton > button {
         width: 100%;
         background-color: #0284C7;
-        color: #FFFFFF;
+        color: #FFFFFF !important;
         font-weight: 600;
         border-radius: 25px;
         padding: 0.65rem 1.5rem;
@@ -66,7 +77,7 @@ st.markdown("""
     }
     div.stButton > button:hover {
         background-color: #0369A1;
-        color: #FFFFFF;
+        color: #FFFFFF !important;
         box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
     }
 </style>
@@ -133,19 +144,37 @@ if df_raw is not None:
             y=df_eda[col],
             mode='lines',
             name=col,
-            line=dict(width=1.8, color=colors_eda[idx % len(colors_eda)])
+            line=dict(width=2, color=colors_eda[idx % len(colors_eda)])
         ))
     fig_eda.update_layout(
+        dragmode="pan",
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#F8FAFC",
-        font=dict(color="#1E293B"),
+        font=dict(color="#0F172A", size=12),
         margin=dict(l=20, r=20, t=30, b=20),
         height=320,
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-        xaxis=dict(showgrid=True, gridcolor="#E2E8F0", title="Thời gian"),
-        yaxis=dict(showgrid=True, gridcolor="#E2E8F0", title="Lưu lượng (m³/s)")
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1,
+            font=dict(color="#0F172A", size=12)
+        ),
+        xaxis=dict(
+            showgrid=True,
+            gridcolor="#E2E8F0",
+            title=dict(text="Thời gian", font=dict(color="#0F172A", size=13)),
+            tickfont=dict(color="#1E293B", size=11)
+        ),
+        yaxis=dict(
+            showgrid=True,
+            gridcolor="#E2E8F0",
+            title=dict(text="Lưu lượng (m³/s)", font=dict(color="#0F172A", size=13)),
+            tickfont=dict(color="#1E293B", size=11)
+        )
     )
-    st.plotly_chart(fig_eda, use_container_width=True)
+    st.plotly_chart(fig_eda, use_container_width=True, config={"scrollZoom": False}, key="chart_eda")
 
 # ==============================================================================
 # LỰA CHỌN THỜI ĐIỂM DỰ BÁO
@@ -230,12 +259,12 @@ if df_pred is not None:
             st.markdown(f"""
             <div class="info-card">
                 <div class="card-label">Lưu lượng tại thời điểm bắt đầu — Q(t)</div>
-                <div class="card-value" style="color: #0284C7;">{val_q_t:,.2f} m³/s</div>
+                <div class="card-value" style="color: #0284C7 !important;">{val_q_t:,.2f} m³/s</div>
                 <div class="card-sub">Giá trị quan trắc đầu vào (current_q) tại thời điểm t</div>
             </div>
             <div class="info-card">
                 <div class="card-label">Lưu lượng thực tế tại t+3 — Q thực tế</div>
-                <div class="card-value" style="color: #16A34A;">{val_q_actual_t3:,.2f} m³/s</div>
+                <div class="card-value" style="color: #15803D !important;">{val_q_actual_t3:,.2f} m³/s</div>
                 <div class="card-sub">Giá trị thực tế (actual) tại {t_target_str}</div>
             </div>
             """, unsafe_allow_html=True)
@@ -244,12 +273,12 @@ if df_pred is not None:
             st.markdown(f"""
             <div class="info-card">
                 <div class="card-label">Lưu lượng dự báo sau 3 giờ — Q(t+3)</div>
-                <div class="card-value" style="color: #DC2626;">{val_q_pred_t3:,.2f} m³/s</div>
+                <div class="card-value" style="color: #B91C1C !important;">{val_q_pred_t3:,.2f} m³/s</div>
                 <div class="card-sub">Kết quả dự báo (predicted) từ mô hình XGBoost</div>
             </div>
             <div class="info-card">
                 <div class="card-label">Sai số dự báo — |Dự báo − Thực tế|</div>
-                <div class="card-value" style="color: #D97706;">{abs_error:,.2f} m³/s</div>
+                <div class="card-value" style="color: #B45309 !important;">{abs_error:,.2f} m³/s</div>
                 <div class="card-sub">Sai số tuyệt đối (absolute_error) tại bước dự báo t+3</div>
             </div>
             """, unsafe_allow_html=True)
@@ -270,7 +299,7 @@ if df_pred is not None:
 
         fig_fc.add_vrect(
             x0=0, x1=3.5,
-            fillcolor="#E0F2FE", opacity=0.45,
+            fillcolor="#E0F2FE", opacity=0.55,
             layer="below", line_width=0
         )
 
@@ -296,7 +325,7 @@ if df_pred is not None:
             y=[y_hist[-1], val_q_pred_t3],
             mode='lines',
             showlegend=False,
-            line=dict(color='#DC2626', width=1.5, dash='dot')
+            line=dict(color='#DC2626', width=1.8, dash='dot')
         ))
 
         fig_fc.add_trace(go.Scatter(
@@ -316,35 +345,45 @@ if df_pred is not None:
         ))
 
         fig_fc.add_vline(x=0, line_width=2, line_dash="dash", line_color="#0284C7")
-        fig_fc.add_vline(x=3, line_width=1.5, line_dash="dash", line_color="#94A3B8")
+        fig_fc.add_vline(x=3, line_width=1.5, line_dash="dash", line_color="#64748B")
 
         y_max = max(max(y_hist), val_q_pred_t3, val_q_actual_t3) * 1.12
-        fig_fc.add_annotation(x=-5, y=y_max, text="<b>Dữ liệu quá khứ</b>", showarrow=False, font=dict(size=14, color="#334155"))
-        fig_fc.add_annotation(x=1.75, y=y_max, text="<b>Dự Báo Sau 3 giờ</b>", showarrow=False, font=dict(size=14, color="#0369A1"))
+        fig_fc.add_annotation(x=-5, y=y_max, text="<b>Dữ liệu quá khứ</b>", showarrow=False, font=dict(size=14, color="#0F172A"))
+        fig_fc.add_annotation(x=1.75, y=y_max, text="<b>Dự Báo Sau 3 Giờ</b>", showarrow=False, font=dict(size=14, color="#0F172A"))
 
         fig_fc.update_layout(
+            dragmode="pan",
             title=dict(text="Minh họa kết quả dự báo Q(t+3)", font=dict(size=16, color="#0F172A")),
             paper_bgcolor="#FFFFFF",
             plot_bgcolor="#F8FAFC",
-            font=dict(color="#1E293B"),
+            font=dict(color="#0F172A", size=12),
             height=420,
             margin=dict(l=30, r=30, t=60, b=40),
             xaxis=dict(
-                title="Thời gian (giờ)",
+                title=dict(text="Thời gian (giờ)", font=dict(color="#0F172A", size=13)),
                 tickvals=[-9, -6, -3, 0, 3],
                 ticktext=["t-9", "t-6", "t-3", "t", "t+3"],
+                tickfont=dict(color="#0F172A", size=12),
                 showgrid=True,
                 gridcolor="#E2E8F0",
                 range=[-11.5, 3.6]
             ),
             yaxis=dict(
-                title="Lưu lượng (m³/s)",
+                title=dict(text="Lưu lượng (m³/s)", font=dict(color="#0F172A", size=13)),
+                tickfont=dict(color="#0F172A", size=12),
                 showgrid=True,
                 gridcolor="#E2E8F0"
             ),
-            legend=dict(orientation="h", yanchor="top", y=-0.18, xanchor="left", x=0)
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-0.18,
+                xanchor="left",
+                x=0,
+                font=dict(color="#0F172A", size=12)
+            )
         )
-        st.plotly_chart(fig_fc, use_container_width=True)
+        st.plotly_chart(fig_fc, use_container_width=True, config={"scrollZoom": False}, key="chart_forecast")
 
 # ==============================================================================
 # ĐÁNH GIÁ CHẤT LƯỢNG MÔ HÌNH
@@ -382,11 +421,11 @@ with m2:
     </div>
     """, unsafe_allow_html=True)
 with m3:
-    r2_color = "#DC2626" if str(r2_val).startswith("-") else "#16A34A"
+    r2_color = "#B91C1C" if str(r2_val).startswith("-") else "#15803D"
     st.markdown(f"""
     <div class="info-card">
         <div class="card-label">R²</div>
-        <div class="card-value" style="color: {r2_color};">{r2_val}</div>
+        <div class="card-value" style="color: {r2_color} !important;">{r2_val}</div>
     </div>
     """, unsafe_allow_html=True)
 
