@@ -486,7 +486,7 @@ if df_pred is not None:
 
         fig_h7.update_layout(
             dragmode="pan",
-            title=dict(text="Hình 7. So sánh MAE, RMSE và R²", font=dict(size=16, color="#0F172A")),
+            title=dict(text="So sánh MAE, RMSE và R²", font=dict(size=16, color="#0F172A")),
             paper_bgcolor="#FFFFFF",
             plot_bgcolor="#F8FAFC",
             font=dict(color="#0F172A", size=12),
