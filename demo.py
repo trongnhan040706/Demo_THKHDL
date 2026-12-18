@@ -124,11 +124,8 @@ with c2:
     """, unsafe_allow_html=True)
 
 # ==============================================================================
-# LỰA CHỌN THỜI ĐIỂM DỰ BÁO
+# THIẾT LẬP DỰ BÁO
 # ==============================================================================
-st.markdown('<div class="section-title">Lựa chọn thời điểm dự báo</div>', unsafe_allow_html=True)
-st.markdown('<div class="section-desc">Đây là khu vực tương tác chính của người dùng trên tập Testing.</div>', unsafe_allow_html=True)
-
 if "forecast_idx" not in st.session_state:
     st.session_state.forecast_idx = None
 
@@ -262,7 +259,7 @@ if df_pred is not None:
             """, unsafe_allow_html=True)
 
         # ======================================================================
-        # BIỂU ĐỒ DỰ BÁO SAU 3 GIỜ (THEO NGÀY & GIỜ DỰ BÁO)
+        # BIỂU ĐỒ DỰ BÁO SAU 3 GIỜ
         # ======================================================================
         st.markdown('<div class="section-title">Biểu đồ dự báo sau 3 giờ</div>', unsafe_allow_html=True)
         st.markdown('<div class="section-desc">Trực quan hóa chuỗi quan trắc quá khứ đến thời điểm t và đối chiếu điểm dự báo với thực tế tại ngày/giờ dự báo.</div>', unsafe_allow_html=True)
@@ -344,11 +341,11 @@ if df_pred is not None:
             mid_hist = x_hist[len(x_hist) // 2]
             mid_fc = x_start + (x_fc - x_start) / 2
             fig_fc.add_annotation(x=mid_hist, y=y_max, text="<b>Dữ liệu quá khứ</b>", showarrow=False, font=dict(size=13, color="#0F172A"))
-            fig_fc.add_annotation(x=mid_fc, y=y_max, text=f"<b>Dự báo sau 3 giờ</b>", showarrow=False, font=dict(size=13, color="#0F172A"))
+            fig_fc.add_annotation(x=mid_fc, y=y_max, text="<b>Dự báo sau 3 giờ</b>", showarrow=False, font=dict(size=13, color="#0F172A"))
 
         fig_fc.update_layout(
             dragmode="pan",
-            title=dict(text=f"Minh họa kết quả dự báo tại {t_fc_label}", font=dict(size=16, color="#0F172A")),
+            title=dict(text=f"Minh họa kết quả dự báo Q(t+3) — {t_fc_label}", font=dict(size=16, color="#0F172A")),
             paper_bgcolor="#FFFFFF",
             plot_bgcolor="#F8FAFC",
             font=dict(color="#0F172A", size=12),
