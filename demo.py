@@ -145,6 +145,10 @@ if df_pred is not None:
     st.markdown('<div class="section-title">Thiết lập dự báo</div>', unsafe_allow_html=True)
 
     col_d, col_h = st.columns(2)
+    candidate_idx = None
+    t_target_dt = None
+    t_target_str = None
+
     if valid_dt:
         df_p["_date_str"] = df_p["_dt"].dt.strftime("%d/%m/%Y")
         df_p["_hour_str"] = df_p["_dt"].dt.strftime("%H:%M")
@@ -154,41 +158,69 @@ if df_pred is not None:
             sel_date = st.selectbox(
                 "Chọn ngày trong tập Testing",
                 unique_dates,
-                index=min(10, len(unique_dates) - 1),
+                index=None,
+                placeholder="Chọn ngày...",
                 key="sel_date"
             )
 
-        avail_hours = df_p[df_p["_date_str"] == sel_date]["_hour_str"].unique().tolist()
+        avail_hours = (
+            df_p[df_p["_date_str"] == sel_date]["_hour_str"].unique().tolist()
+            if sel_date is not None
+            else []
+        )
         with col_h:
             sel_hour = st.selectbox(
                 "Chọn giờ bắt đầu",
                 avail_hours,
-                index=0,
+                index=None,
+                placeholder="Chọn giờ...",
+                disabled=(sel_date is None),
                 key="sel_hour"
             )
 
-        matched_rows = df_p[(df_p["_date_str"] == sel_date) & (df_p["_hour_str"] == sel_hour)]
-        candidate_idx = int(matched_rows.index[0])
-
-        if target_time_col and pd.notna(df_p.loc[candidate_idx, target_time_col]):
-            t_target_dt = pd.to_datetime(df_p.loc[candidate_idx, target_time_col], errors="coerce")
-            t_target_str = t_target_dt.strftime("%d/%m/%Y %H:%M") if pd.notna(t_target_dt) else str(df_p.loc[candidate_idx, target_time_col])
-        else:
-            t_target_dt = df_p.loc[candidate_idx, "_dt"] + pd.Timedelta(hours=3)
-            t_target_str = t_target_dt.strftime("%d/%m/%Y %H:%M")
+        if sel_date is not None and sel_hour is not None:
+            matched_rows = df_p[(df_p["_date_str"] == sel_date) & (df_p["_hour_str"] == sel_hour)]
+            if len(matched_rows) > 0:
+                candidate_idx = int(matched_rows.index[0])
+                if target_time_col and pd.notna(df_p.loc[candidate_idx, target_time_col]):
+                    t_target_dt = pd.to_datetime(df_p.loc[candidate_idx, target_time_col], errors="coerce")
+                    t_target_str = (
+                        t_target_dt.strftime("%d/%m/%Y %H:%M")
+                        if pd.notna(t_target_dt)
+                        else str(df_p.loc[candidate_idx, target_time_col])
+                    )
+                else:
+                    t_target_dt = df_p.loc[candidate_idx, "_dt"] + pd.Timedelta(hours=3)
+                    t_target_str = t_target_dt.strftime("%d/%m/%Y %H:%M")
     else:
         with col_d:
-            candidate_idx = int(st.number_input("Chọn chỉ số mẫu (Index) trong tập Testing", min_value=1, max_value=len(df_p) - 1, value=1))
+            idx_input = st.selectbox(
+                "Chọn chỉ số mẫu (Index) trong tập Testing",
+                df_p.index.tolist(),
+                index=None,
+                placeholder="Chọn index...",
+                key="sel_idx"
+            )
         with col_h:
-            st.text_input("Mốc thời gian bắt đầu (t)", value=str(df_p.loc[candidate_idx, time_col]), disabled=True)
-        t_target_dt = None
-        t_target_str = str(df_p.loc[candidate_idx, target_time_col]) if target_time_col else f"Bước t + 3 (Index {candidate_idx})"
+            st.text_input(
+                "Mốc thời gian bắt đầu (t)",
+                value=str(df_p.loc[idx_input, time_col]) if idx_input is not None else "",
+                disabled=True
+            )
+        if idx_input is not None:
+            candidate_idx = int(idx_input)
+            t_target_str = (
+                str(df_p.loc[candidate_idx, target_time_col])
+                if target_time_col
+                else f"Bước t + 3 (Index {candidate_idx})"
+            )
 
-    c_info1, c_info2 = st.columns(2)
-    c_info1.markdown(f"**Thời điểm dự báo:** `{t_target_str}`")
-    c_info2.markdown("**Khoảng dự báo:** `3 giờ`")
+    if candidate_idx is not None and t_target_str is not None:
+        c_info1, c_info2 = st.columns(2)
+        c_info1.markdown(f"**Thời điểm dự báo:** `{t_target_str}`")
+        c_info2.markdown("**Khoảng dự báo:** `3 giờ`")
 
-    if st.button("Xử lý và dự báo →"):
+    if st.button("Xử lý và dự báo →", disabled=(candidate_idx is None)):
         st.session_state.forecast_idx = candidate_idx
 
     target_idx = st.session_state.forecast_idx
