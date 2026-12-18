@@ -344,7 +344,7 @@ if df_pred is not None:
             mid_hist = x_hist[len(x_hist) // 2]
             mid_fc = x_start + (x_fc - x_start) / 2
             fig_fc.add_annotation(x=mid_hist, y=y_max, text="<b>Dữ liệu quá khứ</b>", showarrow=False, font=dict(size=13, color="#0F172A"))
-            fig_fc.add_annotation(x=mid_fc, y=y_max, text=f"<b>Dự báo {t_fc_label}</b>", showarrow=False, font=dict(size=13, color="#0F172A"))
+            fig_fc.add_annotation(x=mid_fc, y=y_max, text=f"<b>Dự báo sau 3 giờ</b>", showarrow=False, font=dict(size=13, color="#0F172A"))
 
         fig_fc.update_layout(
             dragmode="pan",
