@@ -3,7 +3,6 @@ import pandas as pd
 import numpy as np
 import os
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 
 # 1. CẤU HÌNH TRANG & GIAO DIỆN DỄ NHÌN TRÊN MỌI CHẾ ĐỘ
 st.set_page_config(
@@ -239,6 +238,8 @@ if df_pred is not None:
         else:
             abs_error = abs(val_q_pred_t3 - val_q_actual_t3)
 
+        signed_error = val_q_pred_t3 - val_q_actual_t3
+
         if valid_dt:
             t_start_dt = df_p.loc[target_idx, "_dt"]
             if target_time_col and pd.notna(df_p.loc[target_idx, target_time_col]):
@@ -404,94 +405,52 @@ if df_pred is not None:
         )
         st.plotly_chart(fig_fc, use_container_width=True, config={"scrollZoom": False}, key="chart_forecast")
 
-# ==============================================================================
-# SO SÁNH SAI SỐ MÔ HÌNH (HÌNH 7 — NHẬP SỐ LIỆU TÙY CHỈNH)
-# ==============================================================================
-st.markdown('<div class="section-title">So sánh sai số mô hình (theo số liệu nhập)</div>', unsafe_allow_html=True)
-st.markdown('<div class="section-desc">Nhập số liệu MAE, RMSE và R² để vẽ lại biểu đồ so sánh Baseline và XGBoost tương tự Hình 7.</div>', unsafe_allow_html=True)
+        # ======================================================================
+        # BIỂU ĐỒ SAI SỐ (CHỈ HIỆN SAU KHI CHỌN MỐC & VẼ THEO SỐ NGƯỜI DÙNG NHẬP)
+        # ======================================================================
+        st.markdown('<div class="section-title">Biểu đồ sai số dự báo</div>', unsafe_allow_html=True)
+        err_input = st.number_input(
+            "Nhập sai số cần vẽ (m³/s)",
+            value=round(signed_error, 2),
+            step=100.0,
+            format="%.2f",
+            key=f"err_input_{target_idx}"
+        )
 
-in_b, in_x = st.columns(2)
-with in_b:
-    st.markdown("**Baseline**")
-    b_mae = st.number_input("Baseline — MAE", value=5961.51, step=100.0, format="%.2f", key="b_mae")
-    b_rmse = st.number_input("Baseline — RMSE", value=10879.66, step=100.0, format="%.2f", key="b_rmse")
-    b_r2 = st.number_input("Baseline — R²", value=0.9251, step=0.01, format="%.4f", key="b_r2")
+        err_labels = [f"Sai số tại {t_fc_label}", "Sai số tuyệt đối |e|"]
+        err_values = [err_input, abs(err_input)]
+        err_colors = ["#DC2626" if err_input < 0 else "#0284C7", "#D97706"]
 
-with in_x:
-    st.markdown("**XGBoost**")
-    x_mae = st.number_input("XGBoost — MAE", value=22813.74, step=100.0, format="%.2f", key="x_mae")
-    x_rmse = st.number_input("XGBoost — RMSE", value=40196.89, step=100.0, format="%.2f", key="x_rmse")
-    x_r2 = st.number_input("XGBoost — R²", value=-0.0224, step=0.01, format="%.4f", key="x_r2")
+        fig_err = go.Figure(go.Bar(
+            x=err_labels,
+            y=err_values,
+            text=[f"{v:,.2f}" for v in err_values],
+            textposition="outside",
+            marker_color=err_colors,
+            width=0.45
+        ))
 
-models = ["Baseline", "XGBoost"]
-mae_vals = [b_mae, x_mae]
-rmse_vals = [b_rmse, x_rmse]
-r2_vals = [b_r2, x_r2]
+        y_min_err = min(0.0, min(err_values) * 1.2)
+        y_max_err = max(0.0, max(err_values) * 1.2)
+        if y_max_err - y_min_err == 0:
+            y_max_err = 1.0
 
-fig_err = make_subplots(
-    rows=1,
-    cols=3,
-    subplot_titles=("MAE", "RMSE", "R²"),
-    horizontal_spacing=0.1
-)
-
-bar_colors = ["#2563EB", "#2563EB"]
-
-fig_err.add_trace(
-    go.Bar(
-        x=models,
-        y=mae_vals,
-        text=[f"{v:,.2f}" for v in mae_vals],
-        textposition="outside",
-        marker_color=bar_colors,
-        showlegend=False
-    ),
-    row=1, col=1
-)
-
-fig_err.add_trace(
-    go.Bar(
-        x=models,
-        y=rmse_vals,
-        text=[f"{v:,.2f}" for v in rmse_vals],
-        textposition="outside",
-        marker_color=bar_colors,
-        showlegend=False
-    ),
-    row=1, col=2
-)
-
-fig_err.add_trace(
-    go.Bar(
-        x=models,
-        y=r2_vals,
-        text=[f"{v:.4f}" for v in r2_vals],
-        textposition="outside",
-        marker_color=bar_colors,
-        showlegend=False
-    ),
-    row=1, col=3
-)
-
-mae_top = max(max(mae_vals) * 1.18, 1.0)
-rmse_top = max(max(rmse_vals) * 1.18, 1.0)
-r2_min = min(min(r2_vals) * 1.25, -0.05) if min(r2_vals) < 0 else 0.0
-r2_max = max(max(r2_vals) * 1.2, 1.05)
-
-fig_err.update_yaxes(range=[0, mae_top], gridcolor="#E2E8F0", tickfont=dict(color="#0F172A"), row=1, col=1)
-fig_err.update_yaxes(range=[0, rmse_top], gridcolor="#E2E8F0", tickfont=dict(color="#0F172A"), row=1, col=2)
-fig_err.update_yaxes(range=[r2_min, r2_max], zeroline=True, zerolinecolor="#64748B", gridcolor="#E2E8F0", tickfont=dict(color="#0F172A"), row=1, col=3)
-fig_err.update_xaxes(tickfont=dict(color="#0F172A", size=12))
-
-fig_err.update_layout(
-    dragmode="pan",
-    title=dict(text="Hình 7. So sánh MAE, RMSE và R²", font=dict(size=16, color="#0F172A")),
-    paper_bgcolor="#FFFFFF",
-    plot_bgcolor="#F8FAFC",
-    font=dict(color="#0F172A", size=12),
-    height=380,
-    margin=dict(l=30, r=30, t=70, b=30)
-)
-fig_err.update_annotations(font=dict(color="#0F172A", size=14))
-
-st.plotly_chart(fig_err, use_container_width=True, config={"scrollZoom": False}, key="chart_error_compare")
+        fig_err.update_layout(
+            dragmode="pan",
+            title=dict(text="Biểu đồ sai số theo số liệu nhập", font=dict(size=16, color="#0F172A")),
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#F8FAFC",
+            font=dict(color="#0F172A", size=12),
+            height=340,
+            margin=dict(l=30, r=30, t=60, b=30),
+            xaxis=dict(tickfont=dict(color="#0F172A", size=12)),
+            yaxis=dict(
+                title=dict(text="Sai số (m³/s)", font=dict(color="#0F172A", size=13)),
+                tickfont=dict(color="#0F172A", size=12),
+                range=[y_min_err, y_max_err],
+                zeroline=True,
+                zerolinecolor="#64748B",
+                gridcolor="#E2E8F0"
+            )
+        )
+        st.plotly_chart(fig_err, use_container_width=True, config={"scrollZoom": False}, key="chart_error_single")
